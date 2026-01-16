@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Safety Check 打卡系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #e8d5e8 0%, #d5e8e8 50%, #f5f5f5 100%);
+            image-rendering: pixelated;
+        }
+
+        .container {
+            text-align: center;
+            padding: 40px;
+            background: rgba(255, 255, 255, 0.9);
+            border: 8px solid #b8a8c8;
+            box-shadow: 0 0 0 4px #d5c8e8, 0 0 0 8px #e8e0f0;
+            min-width: 400px;
+        }
+
+        h1 {
+            font-size: 24px;
+            color: #9ba8c8;
+            margin-bottom: 60px;
+            text-shadow: 4px 4px 0 #d5d5e8;
+            letter-spacing: 2px;
+        }
+
+        .check-btn {
+            font-size: 16px;
+            font-weight: bold;
+            padding: 20px 40px;
+            background: linear-gradient(180deg, #c8b8d8 0%, #a898b8 100%);
+            color: #f5f5f5;
+            border: 6px solid #9888a8;
+            cursor: pointer;
+            transition: all 0.1s;
+            box-shadow: 0 8px 0 #786888, 0 12px 20px rgba(0,0,0,0.2);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .check-btn:hover {
+            background: linear-gradient(180deg, #d8c8e8 0%, #b8a8c8 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 0 #786888, 0 14px 24px rgba(0,0,0,0.2);
+        }
+
+        .check-btn:active {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 #786888, 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        /* 弹窗样式 */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(216, 208, 224, 0.8);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            backdrop-filter: pixelate(4px);
+        }
+
+        .modal {
+            background: linear-gradient(135deg, #f5f0f8 0%, #e8f0f5 100%);
+            border: 8px solid #b8a8c8;
+            padding: 40px;
+            box-shadow: 0 0 0 4px #d5c8e8, 0 0 0 8px #e8e0f0;
+            min-width: 400px;
+            animation: popIn 0.3s ease-out;
+        }
+
+        @keyframes popIn {
+            0% {
+                transform: scale(0.5);
+                opacity: 0;
+            }
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .modal-icon {
+            font-size: 60px;
+            margin-bottom: 20px;
+        }
+
+        .modal h2 {
+            font-size: 18px;
+            color: #9ba8c8;
+            margin-bottom: 30px;
+            text-shadow: 2px 2px 0 #d5d5e8;
+        }
+
+        .check-info {
+            text-align: left;
+            margin-bottom: 30px;
+            font-size: 12px;
+            line-height: 2.5;
+            color: #888898;
+        }
+
+        .check-info label {
+            color: #a898b8;
+            display: inline-block;
+            min-width: 120px;
+        }
+
+        .close-btn {
+            font-size: 12px;
+            font-weight: bold;
+            padding: 15px 30px;
+            background: linear-gradient(180deg, #b8c8d8 0%, #98a8b8 100%);
+            color: #f5f5f5;
+            border: 4px solid #8898a8;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #687888, 0 10px 16px rgba(0,0,0,0.2);
+            transition: all 0.1s;
+        }
+
+        .close-btn:hover {
+            background: linear-gradient(180deg, #c8d8e8 0%, #a8b8c8 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 #687888, 0 12px 20px rgba(0,0,0,0.2);
+        }
+
+        .close-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #687888, 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        .success-animation {
+            animation: successPulse 0.6s ease-out;
+        }
+
+        @keyframes successPulse {
+            0% { transform: scale(0); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>SAFETY CHECK</h1>
+        <button class="check-btn" onclick="doSafetyCheck()">点击打卡</button>
+    </div>
+
+    <!-- 弹窗 -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal">
+            <div class="modal-icon success-animation">✅</div>
+            <h2>🎉 打卡成功 🎉</h2>
+            <div class="check-info">
+                <label>打卡时间:</label>
+                <span id="checkTime"></span><br>
+                <label>打卡人:</label>
+                <span id="checkPerson"></span><br>
+                <label>状态:</label>
+                <span>✓ 安全确认</span>
+            </div>
+            <button class="close-btn" onclick="closeModal()">确定</button>
+        </div>
+    </div>
+
+    <script>
+        function doSafetyCheck() {
+            const now = new Date();
+            const timeString = now.toLocaleString('zh-CN', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            });
+
+            const person = localStorage.getItem('checkPerson') || '用户';
+
+            document.getElementById('checkTime').textContent = timeString;
+            document.getElementById('checkPerson').textContent = person;
+
+            document.getElementById('modalOverlay').style.display = 'flex';
+
+            // 保存打卡记录
+            const records = JSON.parse(localStorage.getItem('checkRecords') || '[]');
+            records.push({
+                time: timeString,
+                person: person,
+                timestamp: now.getTime()
+            });
+            localStorage.setItem('checkRecords', JSON.stringify(records));
+        }
+
+        function closeModal() {
+            document.getElementById('modalOverlay').style.display = 'none';
+        }
+
+        // 点击遮罩层关闭弹窗
+        document.getElementById('modalOverlay').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeModal();
+            }
+        });
+
+        // 可以设置打卡人姓名
+        function setPersonName() {
+            const name = prompt('请输入您的姓名:', localStorage.getItem('checkPerson') || '用户');
+            if (name && name.trim()) {
+                localStorage.setItem('checkPerson', name.trim());
+            }
+        }
+
+        // 首次访问时设置姓名
+        if (!localStorage.getItem('checkPerson')) {
+            setPersonName();
+        }
+    </script>
+</body>
+</html>
