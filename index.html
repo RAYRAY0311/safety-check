@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Safety Check 打卡系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
         * {
             margin: 0;
@@ -61,6 +62,13 @@
         .check-btn:active {
             transform: translateY(6px);
             box-shadow: 0 2px 0 #786888, 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        .check-btn:disabled {
+            background: linear-gradient(180deg, #c8c8c8 0%, #a8a8a8 100%);
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: 0 8px 0 #888888;
         }
 
         /* 弹窗样式 */
@@ -156,12 +164,26 @@
             50% { transform: scale(1.2); }
             100% { transform: scale(1); }
         }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f5f5f5;
+            border-radius: 50%;
+            border-top-color: transparent;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>SAFETY CHECK</h1>
-        <button class="check-btn" onclick="doSafetyCheck()">点击打卡</button>
+        <button class="check-btn" id="checkBtn" onclick="doSafetyCheck()">点击打卡</button>
     </div>
 
     <!-- 弹窗 -->
@@ -182,33 +204,54 @@
     </div>
 
     <script>
-        function doSafetyCheck() {
-            const now = new Date();
-            const timeString = now.toLocaleString('zh-CN', {
-                year: 'numeric',
-                month: '2-digit',
-                day: '2-digit',
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-                hour12: false
-            });
+        // 初始化 Supabase
+        const SUPABASE_URL = 'https://zlzaqbfmhkqkhrqizmxw.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_LaWD298iUovO2ji5Djx-Cg_UvGuW06x';
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-            const person = localStorage.getItem('checkPerson') || '用户';
+        async function doSafetyCheck() {
+            const btn = document.getElementById('checkBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loading"></span> 打卡中...';
 
-            document.getElementById('checkTime').textContent = timeString;
-            document.getElementById('checkPerson').textContent = person;
+            try {
+                const now = new Date();
+                const person = localStorage.getItem('checkPerson') || '用户';
+                const timeString = now.toLocaleString('zh-CN', {
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                    hour12: false
+                });
 
-            document.getElementById('modalOverlay').style.display = 'flex';
+                // 保存到 Supabase
+                const { error } = await supabase
+                    .from('checkins')
+                    .insert([
+                        {
+                            person_name: person,
+                            checkin_time: now.toISOString(),
+                            status: 'confirmed'
+                        }
+                    ]);
 
-            // 保存打卡记录
-            const records = JSON.parse(localStorage.getItem('checkRecords') || '[]');
-            records.push({
-                time: timeString,
-                person: person,
-                timestamp: now.getTime()
-            });
-            localStorage.setItem('checkRecords', JSON.stringify(records));
+                if (error) throw error;
+
+                // 显示成功弹窗
+                document.getElementById('checkTime').textContent = timeString;
+                document.getElementById('checkPerson').textContent = person;
+                document.getElementById('modalOverlay').style.display = 'flex';
+
+            } catch (error) {
+                console.error('打卡失败:', error);
+                alert('打卡失败，请稍后重试\n错误: ' + error.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '点击打卡';
+            }
         }
 
         function closeModal() {
@@ -222,7 +265,7 @@
             }
         });
 
-        // 可以设置打卡人姓名
+        // 设置打卡人姓名
         function setPersonName() {
             const name = prompt('请输入您的姓名:', localStorage.getItem('checkPerson') || '用户');
             if (name && name.trim()) {
